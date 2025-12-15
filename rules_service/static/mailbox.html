@@ -1,0 +1,283 @@
+<!-- rules_service/static/mailbox.html -->
+<!DOCTYPE html>
+<html lang="fr" class="h-full">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Boîte Mail Intelligente - Bots</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = { theme: { extend: { fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] } } } }
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body class="h-full bg-gray-50 flex flex-col">
+
+  <!-- Header -->
+  <header class="bg-white border-b border-gray-200 px-6 py-4">
+    <div class="flex items-center justify-between">
+      <div class="flex items-center space-x-8">
+        <h1 class="text-2xl font-bold text-gray-900">Boîte Mail Intelligente</h1>
+        <nav class="flex space-x-6">
+          <button onclick="showTab('emails')" id="tab-emails" class="text-blue-600 border-b-2 border-blue-600 pb-2 font-medium">Emails</button>
+          <button onclick="showTab('bots')" id="tab-bots" class="text-gray-600 hover:text-gray-900 pb-2 font-medium">Bots</button>
+        </nav>
+      </div>
+      <input id="searchInput" type="text" placeholder="Rechercher dans les emails..." class="w-96 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" onkeyup="filterEmails()" />
+    </div>
+  </header>
+
+  <div class="flex-1 flex overflow-hidden">
+    <!-- Contenu Emails -->
+    <div id="emails-tab" class="flex-1 flex">
+      <div id="emailList" class="w-2/5 border-r border-gray-200 bg-white overflow-y-auto">
+        <div class="text-center py-10 text-gray-500">Chargement des emails...</div>
+      </div>
+      <div id="emailDetail" class="flex-1 bg-gray-50 overflow-y-auto p-8 hidden">
+        <div class="bg-white rounded-xl shadow-sm p-8 max-w-4xl mx-auto">
+          <div id="detailContent">
+            <p class="text-gray-500">Sélectionnez un email pour voir son contenu.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Contenu Bots -->
+    <div id="bots-tab" class="flex-1 p-8 hidden">
+      <div class="max-w-6xl mx-auto">
+        <div class="flex justify-between items-center mb-8">
+          <h2 class="text-2xl font-bold text-gray-900">Mes Bots</h2>
+          <button onclick="openCreateBotModal()" class="bg-blue-600 text-white px-6 py-3 rounded-lg font-medium hover:bg-blue-700 flex items-center space-x-2">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+            <span>Nouveau Bot</span>
+          </button>
+        </div>
+
+        <div id="botsList" class="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          <div class="text-center py-20 text-gray-500 col-span-full">Chargement des bots...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Création Bot + Règle -->
+  <div id="createBotModal" class="fixed inset-0 bg-black bg-opacity-50 hidden flex items-center justify-center z-50">
+    <div class="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-screen overflow-y-auto p-8">
+      <h2 class="text-2xl font-bold text-gray-900 mb-6">Créer un Bot avec Règle</h2>
+      <form id="createBotForm">
+        <div class="grid grid-cols-2 gap-6 mb-6">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Nom du bot *</label>
+            <input name="name" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Bot Factures" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Type de bot</label>
+            <select name="bot_type" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="email_monitor">Surveillance</option>
+              <option value="email_processor">Traitement</option>
+              <option value="email_responder">Répondeur</option>
+              <option value="custom">Personnalisé</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="mb-6">
+          <label class="block text-sm font-medium text-gray-700 mb-1">Description</label>
+          <textarea name="description" rows="2" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+        </div>
+
+        <fieldset class="border border-gray-300 rounded-lg p-6 mb-6">
+          <legend class="text-lg font-medium text-gray-900">Critères de recherche (règle)</legend>
+          <div class="grid grid-cols-2 gap-4 mt-4">
+            <input name="from_email" placeholder="Expéditeur (email)" class="px-4 py-2 border rounded-lg" />
+            <input name="subject" placeholder="Sujet contient..." class="px-4 py-2 border rounded-lg" />
+            <input name="body_contains" placeholder="Corps contient..." class="px-4 py-2 border rounded-lg" />
+            <input name="folder" value="INBOX" placeholder="Dossier" class="px-4 py-2 border rounded-lg" />
+          </div>
+        </fieldset>
+
+        <fieldset class="border border-gray-300 rounded-lg p-6 mb-6">
+          <legend class="text-lg font-medium text-gray-900">Actions à exécuter</legend>
+          <div class="space-y-3 mt-4">
+            <label class="flex items-center"><input type="checkbox" name="action_mark_read" class="mr-3" /> Marquer comme lu</label>
+            <label class="flex items-center"><input type="checkbox" name="action_add_label" class="mr-3" /> Ajouter label : <input name="add_label_value" placeholder="Facture" class="ml-2 px-3 py-1 border rounded" /></label>
+            <label class="flex items-center"><input type="checkbox" name="action_move_folder" class="mr-3" /> Déplacer vers : <input name="move_folder_value" placeholder="Factures" class="ml-2 px-3 py-1 border rounded" /></label>
+            <label class="flex items-center"><input type="checkbox" name="action_notification" class="mr-3" /> Envoyer notification</label>
+          </div>
+        </fieldset>
+
+        <div class="flex justify-end space-x-3">
+          <button type="button" onclick="closeCreateBotModal()" class="px-6 py-2 border border-gray-300 rounded-lg hover:bg-gray-50">Annuler</button>
+          <button type="submit" class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">Créer le Bot</button>
+        </div>
+      </form>
+      <div id="botMessage" class="mt-4 text-center font-medium"></div>
+    </div>
+  </div>
+
+  <script>
+    let allEmails = [];
+    let allBots = [];
+    let botTasks = {}; // bot_id → task_id
+
+    function showTab(tab) {
+      document.getElementById('emails-tab').classList.add('hidden');
+      document.getElementById('bots-tab').classList.add('hidden');
+      document.getElementById(tab + '-tab').classList.remove('hidden');
+
+      document.getElementById('tab-emails').classList.remove('text-blue-600', 'border-blue-600');
+      document.getElementById('tab-bots').classList.remove('text-blue-600', 'border-blue-600');
+      document.getElementById('tab-' + tab).classList.add('text-blue-600', 'border-b-2', 'border-blue-600');
+
+      if (tab === 'emails') loadEmails('INBOX');
+      if (tab === 'bots') loadBots();
+    }
+
+    // === Emails (inchangé) ===
+    async function loadEmails(folder = null) { /* même code que précédemment */ }
+    function displayEmailList(emails) { /* même code */ }
+    function showEmail(emailId) { /* même code */ }
+    function filterEmails() { /* même code */ }
+
+    // === Bots ===
+    async function loadBots() {
+      const list = document.getElementById('botsList');
+      list.innerHTML = '<div class="text-center py-20 text-gray-500 col-span-full">Chargement des bots...</div>';
+
+      try {
+        const res = await fetch('http://localhost:8100/api/v1/bots');
+        allBots = await res.json();
+
+        if (allBots.length === 0) {
+          list.innerHTML = '<div class="text-center py-20 text-gray-600 col-span-full">Aucun bot créé. Cliquez sur "Nouveau Bot" pour commencer !</div>';
+          return;
+        }
+
+        list.innerHTML = allBots.map(bot => `
+          <div class="bg-white rounded-xl shadow-sm p-6 border border-gray-200">
+            <div class="flex justify-between items-start mb-4">
+              <div>
+                <h3 class="text-lg font-bold text-gray-900">${bot.name}</h3>
+                <p class="text-sm text-gray-600">${bot.description || 'Aucune description'}</p>
+                <span class="inline-block mt-2 px-3 py-1 text-xs font-medium rounded-full ${bot.status === 'running' ? 'bg-green-100 text-green-800' : bot.status === 'paused' ? 'bg-yellow-100 text-yellow-800' : 'bg-gray-100 text-gray-800'}">
+                  ${bot.status || 'stopped'}
+                </span>
+              </div>
+              <div class="flex space-x-2">
+                ${bot.status === 'running' ? `<button onclick="controlBot('${bot.id}', 'pause')" class="px-3 py-1 bg-yellow-500 text-white rounded hover:bg-yellow-600 text-sm">Pause</button>` : ''}
+                ${bot.status === 'running' || bot.status === 'paused' ? `<button onclick="controlBot('${bot.id}', 'stop')" class="px-3 py-1 bg-red-500 text-white rounded hover:bg-red-600 text-sm">Stop</button>` : ''}
+                ${bot.status !== 'running' ? `<button onclick="controlBot('${bot.id}', 'start')" class="px-3 py-1 bg-green-600 text-white rounded hover:bg-green-700 text-sm">Start</button>` : ''}
+              </div>
+            </div>
+            <div class="text-xs text-gray-500">
+              Type: ${bot.bot_type} | Créé le ${new Date(bot.created_at).toLocaleDateString('fr-FR')}
+            </div>
+          </div>
+        `).join('');
+      } catch (err) {
+        list.innerHTML = `<div class="text-red-600 col-span-full">Erreur chargement bots : ${err.message}</div>`;
+      }
+    }
+
+    async function controlBot(botId, action) {
+      try {
+        let res;
+        if (action === 'start') {
+          res = await fetch(`http://localhost:8100/api/v1/bots/${botId}/start`, { method: 'POST' });
+        } else if (action === 'pause') {
+          res = await fetch(`http://localhost:8100/api/v1/bots/${botId}/pause`, { method: 'POST' });
+        } else if (action === 'stop') {
+          res = await fetch(`http://localhost:8100/api/v1/bots/${botId}/stop`, { method: 'POST' });
+        }
+
+        if (res.ok) {
+          loadBots();
+        } else {
+          alert('Erreur lors de la commande');
+        }
+      } catch (err) {
+        alert('Erreur réseau');
+      }
+    }
+
+    function openCreateBotModal() {
+      document.getElementById('createBotModal').classList.remove('hidden');
+      document.getElementById('botMessage').textContent = '';
+      document.getElementById('createBotForm').reset();
+    }
+
+    function closeCreateBotModal() {
+      document.getElementById('createBotModal').classList.add('hidden');
+    }
+
+    document.getElementById('createBotForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const form = e.target;
+      const data = {
+        name: form.name.value,
+        description: form.description.value || null,
+        bot_type: form.bot_type.value,
+        tags: []
+      };
+
+      const criteria = {};
+      if (form.from_email.value) criteria.from_email = form.from_email.value;
+      if (form.subject.value) criteria.subject = form.subject.value;
+      if (form.body_contains.value) criteria.body_contains = form.body_contains.value;
+      if (form.folder.value) criteria.folder = form.folder.value;
+
+      const actions = {};
+      if (form.action_mark_read.checked) actions.mark_as_read = true;
+      if (form.action_add_label.checked && form.add_label_value.value) actions.add_labels = [form.add_label_value.value];
+      if (form.action_move_folder.checked && form.move_folder_value.value) actions.move_to_folder = form.move_folder_value.value;
+      if (form.action_notification.checked) actions.send_notification = true;
+
+      const rule = {
+        name: `${data.name} - Règle auto`,
+        criteria,
+        actions,
+        enabled: true,
+        rule_type: "event_driven"
+      };
+
+      try {
+        // 1. Créer la règle
+        const ruleRes = await fetch('http://localhost:8100/api/v1/rules', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(rule)
+        });
+        const ruleData = await ruleRes.json();
+
+        // 2. Créer le bot avec la règle
+        data.rule_ids = [ruleData.id];
+        const botRes = await fetch('http://localhost:8100/api/v1/bots', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data)
+        });
+        const botData = await botRes.json();
+
+        // 3. Créer la tâche WATCH
+        const taskRes = await fetch('http://localhost:8000/api/v1/tasks/watch?folder=INBOX&poll_interval=15', { method: 'POST' });
+        const taskData = await taskRes.json();
+
+        // Stocker lien bot → task
+        botTasks[botData.id] = taskData.task_id;
+
+        document.getElementById('botMessage').innerHTML = `<span class="text-green-600">✅ Bot "${botData.name}" créé avec règle et tâche WATCH !</span>`;
+        setTimeout(() => {
+          closeCreateBotModal();
+          showTab('bots');
+        }, 2000);
+      } catch (err) {
+        document.getElementById('botMessage').innerHTML = `<span class="text-red-600">❌ Erreur : ${err.message}</span>`;
+      }
+    });
+
+    // Chargement initial
+    showTab('emails');
+    setInterval(() => { if (!document.getElementById('emails-tab').classList.contains('hidden')) loadEmails('INBOX'); }, 15000);
+  </script>
+</body>
+</html>

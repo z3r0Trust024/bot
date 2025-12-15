@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rules Service Demo</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 24px; }
+    h1 { margin-bottom: 8px; }
+    form, .card { border: 1px solid #ddd; padding: 12px; border-radius: 8px; margin-bottom: 16px; }
+    input, select { padding: 6px; margin: 4px 0; width: 100%; }
+    button { padding: 8px 12px; margin-right: 8px; }
+    .rules { display: grid; gap: 8px; }
+    pre { background: #f7f7f7; padding: 8px; overflow-x: auto; }
+  </style>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script crossorigin src="https://unpkg.com/babel-standalone@6/babel.min.js"></script>
+</head>
+<body>
+  <h1>Rules Service Demo</h1>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const api = {
+      async listRules() {
+        const res = await fetch('/rules');
+        return res.json();
+      },
+      async createRule(rule) {
+        const res = await fetch('/rules', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify(rule)
+        });
+        if (!res.ok) throw new Error(await res.text());
+        return res.json();
+      },
+      async deleteRule(id) {
+        const res = await fetch('/rules/' + encodeURIComponent(id), { method: 'DELETE' });
+        if (!res.ok) throw new Error(await res.text());
+      },
+      async runRule(id) {
+        const res = await fetch('/rules/' + encodeURIComponent(id) + '/run', { method: 'POST' });
+        if (!res.ok) throw new Error(await res.text());
+        return res.json();
+      }
+    };
+
+    function App() {
+      const [rules, setRules] = React.useState([]);
+      const [loading, setLoading] = React.useState(true);
+      const [form, setForm] = React.useState({ name: '', from_domain: '', folder: 'inbox', max_results: 50, mark_as_read: false });
+      const [result, setResult] = React.useState(null);
+      const [error, setError] = React.useState('');
+
+      const load = React.useCallback(async () => {
+        setLoading(true);
+        setError('');
+        try {
+          const data = await api.listRules();
+          setRules(data);
+        } catch (e) {
+          setError(String(e));
+        } finally {
+          setLoading(false);
+        }
+      }, []);
+
+      React.useEffect(() => { load(); }, [load]);
+
+      const onSubmit = async (e) => {
+        e.preventDefault();
+        setError('');
+        try {
+          await api.createRule(form);
+          setForm({ name: '', from_domain: '', folder: 'inbox', max_results: 50, mark_as_read: false });
+          load();
+        } catch (e) {
+          setError(String(e));
+        }
+      };
+
+      const onRun = async (id) => {
+        setError('');
+        setResult(null);
+        try {
+          const res = await api.runRule(id);
+          setResult(res);
+        } catch (e) {
+          setError(String(e));
+        }
+      };
+
+      const onDelete = async (id) => {
+        setError('');
+        try {
+          await api.deleteRule(id);
+          load();
+        } catch (e) {
+          setError(String(e));
+        }
+      };
+
+      return (
+        <div>
+          <form onSubmit={onSubmit}>
+            <h3>Nouvelle règle</h3>
+            <label>Nom</label>
+            <input value={form.name} required onChange={e => setForm({...form, name: e.target.value})}/>
+            <label>Domaine expéditeur (from_domain)</label>
+            <input value={form.from_domain} required onChange={e => setForm({...form, from_domain: e.target.value})}/>
+            <label>Dossier</label>
+            <input value={form.folder} onChange={e => setForm({...form, folder: e.target.value})}/>
+            <label>Max results</label>
+            <input type="number" min="1" max="500" value={form.max_results} onChange={e => setForm({...form, max_results: Number(e.target.value)})}/>
+            <label>
+              <input type="checkbox" checked={form.mark_as_read} onChange={e => setForm({...form, mark_as_read: e.target.checked})}/>
+              Marquer comme lu (info)
+            </label>
+            <button type="submit">Créer/Mettre à jour</button>
+          </form>
+
+          <div className="card">
+            <h3>Règles</h3>
+            {loading ? <p>Chargement...</p> : null}
+            {rules.length === 0 && !loading ? <p>Aucune règle</p> : null}
+            <div className="rules">
+              {rules.map(rule => (
+                <div key={rule._id} style={{border: '1px solid #eee', padding: '8px', borderRadius: '6px'}}>
+                  <strong>{rule.name}</strong><br/>
+                  from_domain: {rule.from_domain}<br/>
+                  folder: {rule.folder}, max: {rule.max_results}
+                  <div style={{marginTop: '6px'}}>
+                    <button onClick={() => onRun(rule._id)}>Exécuter</button>
+                    <button onClick={() => onDelete(rule._id)}>Supprimer</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {result && (
+            <div className="card">
+              <h3>Résultat</h3>
+              <p>{result.total} emails retournés</p>
+              <pre>{JSON.stringify(result.emails.slice(0, 5), null, 2)}</pre>
+            </div>
+          )}
+
+          {error && (
+            <div className="card" style={{borderColor: '#f00', color: '#900'}}>
+              <strong>Erreur :</strong> {error}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>
+

@@ -1,0 +1,6 @@
+fastapi
+uvicorn[standard]
+motor
+redis
+imaplib2
+python-dotenv
